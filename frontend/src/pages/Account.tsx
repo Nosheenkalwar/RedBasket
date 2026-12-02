@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { BadgeCheck, Heart, MapPin, Package, Pencil, Plus, Star, Trash2, User } from 'lucide-react';
+import { BadgeCheck, Heart, MapPin, Package, Pencil, Plus, Star, Trash2, User, RotateCcw } from 'lucide-react';
 import { api } from '../lib/api';
 import { useForm } from '../lib/useForm';
 import { onlyName, rules } from '../lib/validate';
@@ -12,6 +12,7 @@ import { Empty } from '../components/ui';
 import AddressForm from '../components/AddressForm';
 import { useConfirm } from '../context/Confirm';
 import MyOrders from './MyOrders';
+import MyReturns from './MyReturns';
 
 export default function Account() {
   const { customer, openAuth } = useAuth();
@@ -37,11 +38,12 @@ export default function Account() {
         <nav className="flex gap-0.5 overflow-x-auto lg:flex-col">
           <NavLink end to="/account" className={link}><User size={18} /> Profile details</NavLink>
           <NavLink to="/account/orders" className={link}><Package size={18} /> My orders</NavLink>
+          <NavLink to="/account/returns" className={link}><RotateCcw size={18} /> Returns</NavLink>
           <NavLink to="/account/addresses" className={link}><MapPin size={18} /> Addresses</NavLink>
           <NavLink to="/wishlist" className={link}><Heart size={18} /> Wishlist</NavLink>
         </nav>
       </aside>
-      <div className="min-w-0">{pathname.endsWith('/addresses') ? <Addresses /> : pathname.startsWith('/account/orders') ? <MyOrders /> : <Profile customer={customer} />}</div>
+      <div className="min-w-0">{pathname.endsWith('/addresses') ? <Addresses /> : pathname.startsWith('/account/orders') ? <MyOrders /> : pathname.startsWith('/account/returns') ? <MyReturns /> : <Profile customer={customer} />}</div>
     </div>
   );
 }

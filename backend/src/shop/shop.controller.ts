@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Put, Query } from '@nestjs/common';
 import { AuthUser, CurrentUser, CustomerOnly } from '../common/auth';
 import { CartService } from './cart.service';
 import { WishlistService } from './wishlist.service';
@@ -10,8 +10,8 @@ export class CartController {
   constructor(private cart: CartService) {}
 
   @Get() get(@CurrentUser() u: AuthUser) { return this.cart.get(u.id); }
-  @Put('items') set(@CurrentUser() u: AuthUser, @Body() dto: CartItemDto) { return this.cart.set(u.id, dto.productId, dto.quantity); }
-  @Delete('items/:productId') remove(@CurrentUser() u: AuthUser, @Param('productId', ParseIntPipe) id: number) { return this.cart.remove(u.id, id); }
+  @Put('items') set(@CurrentUser() u: AuthUser, @Body() dto: CartItemDto) { return this.cart.set(u.id, dto.productId, dto.quantity, dto.size); }
+  @Delete('items/:productId') remove(@CurrentUser() u: AuthUser, @Param('productId', ParseIntPipe) id: number, @Query('size') size = '') { return this.cart.remove(u.id, id, size); }
   @Post('merge') merge(@CurrentUser() u: AuthUser, @Body() dto: MergeCartDto) { return this.cart.merge(u.id, dto.items); }
 }
 

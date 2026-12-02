@@ -13,6 +13,8 @@ import { AuthUser } from '../common/auth';
 import { paging } from '../common/helpers';
 import { deliverySlots, evaluateShipping } from '../shipping/shipping.rules';
 import { PlaceOrderDto } from './dto';
+import { PromotionsService } from '../promotions/promotions.service';
+import { priceAfterPromo } from '../common/pricing';
 
 // which status can follow which (BR-7: cancel only while placed or confirmed)
 const NEXT: Record<OrderStatus, OrderStatus[]> = {
@@ -27,6 +29,7 @@ export const STATUS_LABEL: Record<OrderStatus, string> = {
   placed: 'Placed', confirmed: 'Confirmed', packed: 'Packed', out_for_delivery: 'Out for delivery', delivered: 'Delivered', cancelled: 'Cancelled',
 };
 
+export const RETURN_DAYS = 7;
 const DETAIL = { items: { product: true }, history: { changedBy: true }, payment: true, customer: true } as const;
 
 @Injectable()
@@ -36,16 +39,19 @@ export class OrdersService {
     @InjectRepository(CustomerAddress) private addresses: Repository<CustomerAddress>,
     @InjectRepository(CartItem) private cartItems: Repository<CartItem>,
     private activity: ActivityService,
+    private promos: PromotionsService,
     private db: DataSource,
   ) {}
 
   /** delivery fee, rules and slots for the current cart and the chosen address */
-  async quote(customerId: number, addressId: number) {
+  async quote(customerId: number, addressId: number, promoCode?: string) {
     const address = await this.address(customerId, addressId);
     const lines = await this.cartLines(this.db.manager, customerId);
-    const subtotal = lines.reduce((a, l) => a + l.product.price * l.quantity, 0);
+    const subtotal = lines.reduce((a, l) => a + priceAfterPromo(l.product) * l.quantity, 0);
     const shipping = evaluateShipping({ city: address.city, area: address.area, subtotal, items: lines.map((l) => ({ unit: l.product.unit, quantity: l.quantity })) });
-    return { subtotal, ...shipping, total: subtotal + shipping.fee, slots: deliverySlots() };
+    const promo = await this.promos.applyCode(promoCode, subtotal);
+    const discount = promo?.amount ?? 0;
+    return { subtotal, discount, promo, ...shipping, total: subtotal - discount + shipping.fee, slots: deliverySlots() };
   }
 
   /** one transaction: check stock, create the order, take stock out, copy to sales history, empty the cart (REQ-DB-4) */
@@ -67,18 +73,27 @@ export class OrdersService {
           throw new ConflictException(inv.quantityOnHand ? `Only ${inv.quantityOnHand} of ${l.product.name} left. Please update your cart.` : `${l.product.name} just sold out. Please remove it from your cart.`);
       }
 
-      const subtotal = lines.reduce((a, l) => a + l.product.price * l.quantity, 0);
+      // stock is shared by all sizes of a product, so check the total per product
+      for (const l of lines) {
+        const inv = stock.find((s) => s.product.id === l.product.id)!;
+        const want = lines.filter((x) => x.product.id === l.product.id).reduce((a, x) => a + x.quantity, 0);
+        if (inv.quantityOnHand < want) throw new ConflictException(`Only ${inv.quantityOnHand} of ${l.product.name} left. Please update your cart.`);
+      }
+      const price = (l: CartItem) => priceAfterPromo(l.product); // promotions running right now (BR-11: price is fixed at order time)
+      const subtotal = lines.reduce((a, l) => a + price(l) * l.quantity, 0);
       const ship = evaluateShipping({ city: address.city, area: address.area, subtotal, items: lines.map((l) => ({ unit: l.product.unit, quantity: l.quantity })) });
       if (!ship.deliverable) throw new BadRequestException(ship.reason);
-      const total = subtotal + ship.fee;
+      const promo = await this.promos.applyCode(dto.promoCode, subtotal);
+      const discount = promo?.amount ?? 0;
+      const total = subtotal - discount + ship.fee;
       const paid = dto.paymentMethod === 'card_test';
 
       const order = await tx.save(Order, {
         customer: { id: customerId }, status: 'placed',
         addressLabel: address.label, addressLine: address.addressLine, area: address.area, city: address.city,
         zone: ship.zone!, deliverySlot: dto.deliverySlot, courier: ship.courier, weightKg: ship.weightKg, shippingRules: ship.applied,
-        notes: dto.notes?.trim() || '', subtotal, deliveryFee: ship.fee, total,
-        items: lines.map((l) => ({ product: { id: l.product.id }, productName: l.product.name, unit: l.product.unit, unitPrice: l.product.price, quantity: l.quantity, lineTotal: l.product.price * l.quantity })),
+        notes: dto.notes?.trim() || '', subtotal, discount, promoCode: promo?.code ?? null, deliveryFee: ship.fee, total,
+        items: lines.map((l) => ({ product: { id: l.product.id }, productName: l.product.name, unit: l.product.unit, size: l.size, unitPrice: price(l), quantity: l.quantity, lineTotal: price(l) * l.quantity })),
         history: [{ status: 'placed', remarks: 'Order placed by customer' }],
         payment: { method: dto.paymentMethod, amount: total, status: paid ? 'paid' : 'pending', paidAt: paid ? new Date() : null, transactionRef: paid ? 'TEST-' + randomBytes(4).toString('hex').toUpperCase() : null } as Payment,
       });
@@ -88,9 +103,10 @@ export class OrdersService {
       for (const l of lines) {
         const inv = stock.find((s) => s.product.id === l.product.id)!;
         const after = inv.quantityOnHand - l.quantity;
+        inv.quantityOnHand = after; // the same product can appear once per size
         await tx.update(Inventory, inv.id, { quantityOnHand: after });
         await tx.save(StockMovement, { product: { id: l.product.id }, order: { id: order.id }, movementType: 'sale', quantityChange: -l.quantity, quantityAfter: after, note: `Order RB-${10000 + order.id}` });
-        await tx.save(SalesHistory, { product: { id: l.product.id }, salesDate: today, unitsSold: l.quantity, unitPrice: l.product.price });
+        await tx.save(SalesHistory, { product: { id: l.product.id }, salesDate: today, unitsSold: l.quantity, unitPrice: price(l) });
       }
       await tx.delete(CartItem, { id: In(lines.map((l) => l.id)) });
       return order.id;
@@ -99,7 +115,7 @@ export class OrdersService {
   }
 
   async mine(customerId: number) {
-    const list = await this.orders.find({ where: { customer: { id: customerId } }, relations: { items: { product: true }, payment: true }, order: { placedAt: 'DESC' } });
+    const list = await this.orders.find({ where: { customer: { id: customerId } }, relations: { items: { product: true }, payment: true, history: true }, order: { placedAt: 'DESC' } });
     return list.map((o) => this.view(o));
   }
 
@@ -170,7 +186,7 @@ export class OrdersService {
   private async cartLines(m: EntityManager, customerId: number) {
     const cart = await m.findOne(Cart, { where: { customer: { id: customerId } } });
     if (!cart) return [];
-    return m.find(CartItem, { where: { cart: { id: cart.id } }, relations: { product: true }, order: { id: 'ASC' } });
+    return m.find(CartItem, { where: { cart: { id: cart.id } }, relations: { product: { category: { parent: true } } }, order: { id: 'ASC' } });
   }
 
   private async address(customerId: number, id: number) {
@@ -186,15 +202,19 @@ export class OrdersService {
   }
 
   private view(o: Order & { itemCount?: number }) {
+    const delivered = o.history?.find((h) => h.status === 'delivered')?.changedAt;
     return {
       id: o.id, orderNumber: o.orderNumber, status: o.status, statusLabel: STATUS_LABEL[o.status], next: NEXT[o.status],
       placedAt: o.placedAt, deliverySlot: o.deliverySlot, courier: o.courier, weightKg: o.weightKg, shippingRules: o.shippingRules, notes: o.notes,
       address: { label: o.addressLabel, addressLine: o.addressLine, area: o.area, city: o.city, zone: o.zone },
-      subtotal: o.subtotal, deliveryFee: o.deliveryFee, total: o.total,
+      subtotal: o.subtotal, discount: o.discount, promoCode: o.promoCode, deliveryFee: o.deliveryFee, total: o.total,
+      deliveredAt: delivered ?? null,
+      // returns and exchanges are allowed for 7 days after delivery (REQ-RET-1)
+      canReturn: o.status === 'delivered' && !!delivered && Date.now() - new Date(delivered).getTime() <= RETURN_DAYS * 86_400_000,
       itemCount: o.itemCount ?? o.items?.reduce((a, i) => a + i.quantity, 0),
       customer: o.customer && { id: o.customer.id, name: `${o.customer.firstName} ${o.customer.lastName}`, phoneNumber: o.customer.phoneNumber },
       payment: o.payment && { method: o.payment.method, status: o.payment.status, transactionRef: o.payment.transactionRef },
-      items: o.items?.map((i) => ({ productId: i.product?.id, name: i.productName, unit: i.unit, unitPrice: i.unitPrice, quantity: i.quantity, lineTotal: i.lineTotal, imageUrl: i.product?.imageUrl ?? null })),
+      items: o.items?.map((i) => ({ id: i.id, productId: i.product?.id, name: i.productName, unit: i.unit, size: i.size, unitPrice: i.unitPrice, quantity: i.quantity, lineTotal: i.lineTotal, imageUrl: i.product?.imageUrl ?? null })),
       history: o.history?.map((h) => ({ status: h.status, label: STATUS_LABEL[h.status], remarks: h.remarks, at: h.changedAt, by: h.changedBy?.fullName ?? null })),
     };
   }

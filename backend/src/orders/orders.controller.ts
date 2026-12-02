@@ -8,7 +8,7 @@ import { PlaceOrderDto, QuoteDto, StatusDto } from './dto';
 export class CheckoutController {
   constructor(private orders: OrdersService) {}
 
-  @Post('checkout/quote') quote(@CurrentUser() u: AuthUser, @Body() dto: QuoteDto) { return this.orders.quote(u.id, dto.addressId); }
+  @Post('checkout/quote') quote(@CurrentUser() u: AuthUser, @Body() dto: QuoteDto) { return this.orders.quote(u.id, dto.addressId, dto.promoCode); }
   @Post('orders') place(@CurrentUser() u: AuthUser, @Body() dto: PlaceOrderDto) { return this.orders.place(u.id, dto); }
   @Get('orders') mine(@CurrentUser() u: AuthUser) { return this.orders.mine(u.id); }
   @Get('orders/:number') one(@CurrentUser() u: AuthUser, @Param('number') n: string) { return this.orders.mineOne(u.id, n); }

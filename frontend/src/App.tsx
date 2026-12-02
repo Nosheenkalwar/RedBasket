@@ -12,6 +12,7 @@ import Account from './pages/Account';
 import Checkout from './pages/Checkout';
 import OrderPlaced from './pages/OrderPlaced';
 import Legal from './pages/Legal';
+import PromoPopup from './components/PromoPopup';
 import OrdersPage from './admin/OrdersPage';
 import { AdminLayout, AdminLogin } from './admin/AdminShell';
 import Dashboard from './admin/Dashboard';
@@ -20,6 +21,10 @@ import ActivityPage from './admin/ActivityPage';
 import CategoriesPage from './admin/CategoriesPage';
 import ProductsPage from './admin/ProductsPage';
 import InventoryPage from './admin/InventoryPage';
+import ReturnsPage from './admin/ReturnsPage';
+import PromotionsPage from './admin/PromotionsPage';
+import ReviewsPage from './admin/ReviewsPage';
+import ReportsPage from './admin/ReportsPage';
 
 // every new page opens at the top, e.g. after clicking a footer link (pages with a #section handle their own scroll)
 function ScrollToTop() {
@@ -34,6 +39,7 @@ function Store() {
   return (
     <>
       <ScrollToTop />
+      <PromoPopup />
       <Header />
       <main><Outlet /></main>
       <Footer />
@@ -55,6 +61,7 @@ export default function App() {
         <Route path="/account" element={<Account />} />
         <Route path="/account/addresses" element={<Account />} />
         <Route path="/account/orders" element={<Account />} />
+        <Route path="/account/returns" element={<Account />} />
         <Route path="/checkout" element={<Checkout />} />
         <Route path="/order-placed/:number" element={<OrderPlaced />} />
         <Route path="/terms" element={<Legal />} />
@@ -71,6 +78,10 @@ export default function App() {
         <Route path="categories" element={<CategoriesPage />} />
         <Route path="products" element={<ProductsPage />} />
         <Route path="inventory" element={<InventoryPage />} />
+        <Route path="returns" element={<ReturnsPage />} />
+        <Route path="promotions" element={<PromotionsPage />} />
+        <Route path="reviews" element={<ReviewsPage />} />
+        <Route path="reports" element={<ReportsPage />} />
       </Route>
     </Routes>
   );

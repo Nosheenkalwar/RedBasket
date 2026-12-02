@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
+import { ReturnRequest } from '../entities/return.entity';
 import { Category } from '../entities/category.entity';
 import { Inventory } from '../entities/inventory.entity';
 import { Order } from '../entities/order.entity';
@@ -31,6 +32,8 @@ export class SummaryService {
       cards.push({ label: 'Waiting to confirm', value: await this.orders.countBy({ status: 'placed' }), hint: 'New orders' });
       cards.push({ label: 'To pack', value: await this.orders.countBy({ status: 'confirmed' }), hint: 'Confirmed orders' });
       cards.push({ label: 'On the road', value: await this.orders.countBy({ status: 'out_for_delivery' }), hint: 'Out for delivery' });
+      const openReturns = await this.orders.manager.getRepository(ReturnRequest).count({ where: { status: In(['requested', 'approved']) } });
+      cards.push({ label: 'Open returns', value: openReturns, hint: 'Returns and exchanges' });
     }
     if (all || role === 'SUB_ADMIN') {
       cards.push({ label: 'Active products', value: await this.products.countBy({ isActive: true }), hint: 'Shown in the store' });

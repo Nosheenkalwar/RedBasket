@@ -56,3 +56,8 @@
 @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 .shake { animation: shake .3s; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* slim scrollbar for panels that scroll on their own (the filter panel) */
+.thin-scroll { scrollbar-width: thin; scrollbar-color: #C9BFB8 transparent; }
+.thin-scroll::-webkit-scrollbar { width: 6px; }
+.thin-scroll::-webkit-scrollbar-thumb { background: #C9BFB8; border-radius: 6px; }

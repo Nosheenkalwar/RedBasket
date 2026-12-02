@@ -17,6 +17,11 @@ export class Product {
   @Column({ default: 3 }) leadTimeDays: number;
   @Column({ type: 'varchar', nullable: true }) imageUrl: string | null;
   @Column({ default: true }) isActive: boolean;
+  // clothing sizes like S, M, L; empty for products that have no size
+  @Column({ type: 'jsonb', default: [] }) sizes: string[];
+  // kept up to date when a review is added, edited or hidden, so product cards do not need extra queries
+  @Column({ type: 'numeric', precision: 3, scale: 2, default: 0, transformer: { to: (v: number) => v, from: (v: string) => Number(v) } }) ratingAvg: number;
+  @Column({ default: 0 }) ratingCount: number;
   @OneToOne(() => Inventory, (i) => i.product, { cascade: true }) inventory: Inventory;
   @CreateDateColumn({ type: 'timestamptz' }) createdAt: Date;
   @UpdateDateColumn({ type: 'timestamptz' }) updatedAt: Date;

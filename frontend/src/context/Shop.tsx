@@ -16,8 +16,8 @@ const totals = (items: CartLine[]): Cart => ({
 
 type Ctx = {
   cart: Cart;
-  qtyOf: (productId: number) => number;
-  setQty: (product: ProductCard, quantity: number) => Promise<void>;
+  qtyOf: (productId: number, size?: string) => number;
+  setQty: (product: ProductCard, quantity: number, size?: string) => Promise<void>;
   wishlist: ProductCard[];
   isWished: (productId: number) => boolean;
   toggleWish: (product: ProductCard) => Promise<void>;
@@ -45,7 +45,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     }
     const guest = loadGuest();
     const cartReq = guest.length
-      ? api<Cart>('/cart/merge', { method: 'POST', body: { items: guest.map((l) => ({ productId: l.product.id, quantity: l.quantity })) } })
+      ? api<Cart>('/cart/merge', { method: 'POST', body: { items: guest.map((l) => ({ productId: l.product.id, quantity: l.quantity, size: l.size || '' })) } })
       : api<Cart>('/cart');
     cartReq.then((c) => {
       localStorage.removeItem(GUEST_KEY);
@@ -54,22 +54,24 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     api<ProductCard[]>('/wishlist').then(setWishlist).catch(() => setWishlist([]));
   }, [customer, ready]);
 
-  const qtyOf = useCallback((id: number) => cart.items.find((l) => l.product.id === id)?.quantity || 0, [cart]);
+  // a product can be in the cart once per size (clothes), so lines are found by product and size
+  const qtyOf = useCallback((id: number, size = '') => cart.items.find((l) => l.product.id === id && (l.size || '') === size)?.quantity || 0, [cart]);
 
-  const setQty = async (product: ProductCard, quantity: number) => {
-    if (quantity > product.stock) return toast(`Only ${product.stock} of ${product.name} left in stock.`, true);
+  const setQty = async (product: ProductCard, quantity: number, size = '') => {
+    const otherSizes = cart.items.filter((l) => l.product.id === product.id && (l.size || '') !== size).reduce((a, l) => a + l.quantity, 0);
+    if (quantity + otherSizes > product.stock) return toast(`Only ${product.stock} of ${product.name} left in stock.`, true);
     try {
       if (customer) {
         setCart(quantity > 0
-          ? await api<Cart>('/cart/items', { method: 'PUT', body: { productId: product.id, quantity } })
-          : await api<Cart>(`/cart/items/${product.id}`, { method: 'DELETE' }));
+          ? await api<Cart>('/cart/items', { method: 'PUT', body: { productId: product.id, quantity, size } })
+          : await api<Cart>(`/cart/items/${product.id}?size=${encodeURIComponent(size)}`, { method: 'DELETE' }));
       } else {
-        const rest = loadGuest().filter((l) => l.product.id !== product.id);
-        const next = quantity > 0 ? [...rest, { product, quantity, lineTotal: product.price * quantity, note: null }] : rest;
+        const rest = loadGuest().filter((l) => !(l.product.id === product.id && (l.size || '') === size));
+        const next = quantity > 0 ? [...rest, { product, size, quantity, lineTotal: product.price * quantity, note: null }] : rest;
         localStorage.setItem(GUEST_KEY, JSON.stringify(next));
         setCart(totals(next));
       }
-      if (quantity > 0 && qtyOf(product.id) === 0) toast(`${product.name} added to cart`);
+      if (quantity > 0 && qtyOf(product.id, size) === 0) toast(`${product.name}${size ? ` (${size})` : ''} added to cart`);
     } catch (e) {
       toast((e as Error).message, true);
     }

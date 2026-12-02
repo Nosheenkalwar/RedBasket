@@ -3,8 +3,7 @@ import { Product } from './product.entity';
 import { Staff } from './staff.entity';
 import { Order } from './order.entity';
 
-// return, damaged and lost come in later builds
-export type MovementType = 'stock_in' | 'correction' | 'sale' | 'cancellation';
+export type MovementType = 'stock_in' | 'correction' | 'sale' | 'cancellation' | 'return' | 'damaged' | 'exchange';
 
 @Entity('stock_movements')
 export class StockMovement {

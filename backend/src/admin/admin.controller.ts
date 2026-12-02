@@ -1,9 +1,7 @@
 import {
   BadRequestException, Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Put, Query, UploadedFile, UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
-import { diskStorage } from 'multer';
-import { extname } from 'path';
+import { imageUpload } from '../common/upload';
 import { AuthUser, CurrentUser, StaffOnly } from '../common/auth';
 import { ActivityService } from '../activity/activity.service';
 import { StaffService } from './staff.service';
@@ -54,8 +52,6 @@ export class CategoriesController {
   @Delete(':id') remove(@CurrentUser() u: AuthUser, @Param('id', ParseIntPipe) id: number) { return this.categories.remove(u, id); }
 }
 
-const IMAGE_TYPES = ['.jpg', '.jpeg', '.png', '.webp'];
-
 @Controller('admin/products')
 @StaffOnly('SUB_ADMIN')
 export class ProductsController {
@@ -70,17 +66,7 @@ export class ProductsController {
 
   // JPG, PNG or WebP up to 2 MB (REQ-PRD-4, REQ-SEC-11)
   @Post('image')
-  @UseInterceptors(FileInterceptor('file', {
-    limits: { fileSize: 2 * 1024 * 1024 },
-    fileFilter: (_req, file, cb) => {
-      const ok = IMAGE_TYPES.includes(extname(file.originalname).toLowerCase()) && /^image\/(jpeg|png|webp)$/.test(file.mimetype);
-      cb(ok ? null : new BadRequestException('Use a JPG, PNG or WebP image.'), ok);
-    },
-    storage: diskStorage({
-      destination: 'uploads',
-      filename: (_req, file, cb) => cb(null, `${Date.now()}-${Math.round(Math.random() * 1e6)}${extname(file.originalname).toLowerCase()}`),
-    }),
-  }))
+  @UseInterceptors(imageUpload())
   upload(@UploadedFile() file?: Express.Multer.File) {
     if (!file) throw new BadRequestException('Choose an image to upload.');
     return { url: `/uploads/${file.filename}` };

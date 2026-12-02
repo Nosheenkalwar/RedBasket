@@ -1,6 +1,6 @@
 import { ReactNode, useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Boxes, FolderTree, History, LayoutDashboard, LogOut, Package, ShoppingBag, Users, LucideIcon } from 'lucide-react';
+import { Boxes, FolderTree, History, LayoutDashboard, LogOut, Package, ShoppingBag, Users, RotateCcw, Megaphone, Star, BarChart3, LucideIcon } from 'lucide-react';
 import { staffApi } from '../lib/api';
 import { ROLE_LABEL } from '../lib/format';
 import { useForm } from '../lib/useForm';
@@ -22,6 +22,10 @@ export const ADMIN_NAV: NavItem[] = [
   { to: '/admin/categories', label: 'Categories', Icon: FolderTree, roles: ['SUB_ADMIN'] },
   { to: '/admin/products', label: 'Products', Icon: Package, roles: ['SUB_ADMIN'] },
   { to: '/admin/inventory', label: 'Inventory', Icon: Boxes, roles: ['INVENTORY_STAFF'] },
+  { to: '/admin/returns', label: 'Returns', Icon: RotateCcw, roles: ['SALES_STAFF', 'INVENTORY_STAFF'] },
+  { to: '/admin/promotions', label: 'Promotions', Icon: Megaphone, roles: ['SUB_ADMIN'] },
+  { to: '/admin/reviews', label: 'Reviews', Icon: Star, roles: ['SUB_ADMIN'] },
+  { to: '/admin/reports', label: 'Reports', Icon: BarChart3, roles: ['SUB_ADMIN', 'SALES_STAFF', 'INVENTORY_STAFF'] },
 ];
 export const canOpen = (role: Role, item: NavItem) => role === 'SUPER_ADMIN' || !item.roles || item.roles.includes(role);
 

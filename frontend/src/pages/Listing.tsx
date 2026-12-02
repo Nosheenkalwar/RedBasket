@@ -64,7 +64,8 @@ export default function Listing() {
     <div className="mx-auto max-w-7xl px-5">
       <nav className="flex flex-wrap gap-2 pb-1.5 pt-5 text-[13.5px] text-ink-2"><Link to="/" className="font-semibold text-noir">Home</Link> / <span>{title}</span></nav>
       <div className="grid items-start gap-6 pt-2 lg:grid-cols-[240px_1fr]">
-        <details className="panel flex flex-col gap-4 lg:sticky lg:top-44" open={window.innerWidth > 1024}>
+        {/* filters stay in place and only the products scroll; a long brand list scrolls inside the panel */}
+        <details className="panel thin-scroll flex flex-col gap-4 lg:sticky lg:top-44 lg:max-h-[calc(100vh-196px)] lg:overflow-y-auto lg:overscroll-contain" open={window.innerWidth > 1024}>
           <summary className="flex cursor-pointer items-center gap-2 font-bold lg:hidden"><SlidersHorizontal size={16} /> Filters</summary>
           <div className="mt-4 flex flex-col gap-5 lg:mt-0">
             {cat && (

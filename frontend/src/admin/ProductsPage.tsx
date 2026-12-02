@@ -14,11 +14,15 @@ import { Modal, Pager } from '../components/ui';
 type Cat = { id: number; name: string; subcategories: { id: number; name: string }[] };
 type Product = {
   id: number; name: string; sku: string; brand: string; unit: string; price: number; costPrice: number | null; leadTimeDays: number;
-  description: string; imageUrl: string | null; isActive: boolean;
+  description: string; imageUrl: string | null; isActive: boolean; sizes: string[];
   category: { id: number; name: string; parent: { id: number; name: string } }; inventory: { quantityOnHand: number };
 };
 
 const txt = 'whitespace-nowrap rounded-md border-[1.5px] border-line bg-cotton px-2.5 py-1 text-[12.5px] font-semibold transition hover:border-noir';
+
+const SIZE_OPTIONS: Record<string, string[]> = {
+  Men: ['S', 'M', 'L', 'XL', 'XXL'], Women: ['XS', 'S', 'M', 'L', 'XL'], Kids: ['2-3 Y', '4-5 Y', '6-7 Y', '8-9 Y', '10-11 Y'],
+};
 
 export default function ProductsPage() {
   const toast = useToast();
@@ -101,7 +105,7 @@ function ProductForm({ product: p, cats, onClose, onSaved }: { product: Product 
   const form = useForm({
     name: p?.name || '', sku: p?.sku || 'RB-', brand: p?.brand || '', categoryId: p ? String(p.category.id) : '',
     price: p ? String(p.price) : '', costPrice: p?.costPrice ? String(p.costPrice) : '', unit: p?.unit || '',
-    leadTimeDays: String(p?.leadTimeDays ?? 3), description: p?.description || '', imageUrl: p?.imageUrl || '',
+    leadTimeDays: String(p?.leadTimeDays ?? 3), description: p?.description || '', imageUrl: p?.imageUrl || '', sizes: (p?.sizes || []).join(','),
   }, {
     name: rules.length('name', 2, 80),
     sku: (v) => (/^[A-Z0-9-]{3,20}$/.test(v) ? '' : 'SKU: 3 to 20 capital letters, numbers or dashes, like RB-1050.'),
@@ -113,6 +117,11 @@ function ProductForm({ product: p, cats, onClose, onSaved }: { product: Product 
     leadTimeDays: rules.number('lead time', 1, 90),
   });
   const v = form.values;
+  // clothing products get a size picker; the sizes on offer depend on the sub-category
+  const parent = cats.find((c) => c.subcategories.some((x) => String(x.id) === v.categoryId));
+  const subName = parent?.subcategories.find((x) => String(x.id) === v.categoryId)?.name || '';
+  const isClothing = parent?.name === 'Clothing';
+  const chosenSizes = v.sizes ? v.sizes.split(',') : [];
 
   const upload = async (file?: File) => {
     if (!file) return;
@@ -133,7 +142,7 @@ function ProductForm({ product: p, cats, onClose, onSaved }: { product: Product 
   const save = async () => {
     setError('');
     if (!form.validate()) return;
-    const body = { ...v, categoryId: Number(v.categoryId), price: Number(v.price), costPrice: v.costPrice ? Number(v.costPrice) : null, leadTimeDays: Number(v.leadTimeDays), imageUrl: v.imageUrl || null };
+    const body = { ...v, categoryId: Number(v.categoryId), price: Number(v.price), costPrice: v.costPrice ? Number(v.costPrice) : null, leadTimeDays: Number(v.leadTimeDays), imageUrl: v.imageUrl || null, sizes: v.sizes ? v.sizes.split(',') : [] };
     try {
       await staffApi(p ? `/admin/products/${p.id}` : '/admin/products', { method: p ? 'PUT' : 'POST', body });
       toast(p ? 'Product saved' : `${v.name} added with 0 stock. Inventory staff can add stock now.`);
@@ -163,6 +172,19 @@ function ProductForm({ product: p, cats, onClose, onSaved }: { product: Product 
           <Field label="Unit" placeholder="5 kg, each" value={v.unit} onChange={(e) => form.set('unit', e.target.value.slice(0, 30))} error={form.error('unit')} />
           <Field label="Lead time (days)" inputMode="numeric" value={v.leadTimeDays} onChange={(e) => form.set('leadTimeDays', onlyDigits(e.target.value, 2))} error={form.error('leadTimeDays')} />
         </div>
+        {isClothing && (
+          <div>
+            <span className="label">Sizes</span>
+            <p className="mb-2 text-xs text-ink-2">Customers must choose one of these sizes before adding the item to the cart. Leave all off for one-size items.</p>
+            <div className="flex flex-wrap gap-2">
+              {(SIZE_OPTIONS[subName] || SIZE_OPTIONS.Men).map((sz) => {
+                const on = chosenSizes.includes(sz);
+                return <button type="button" key={sz} onClick={() => form.set('sizes', (on ? chosenSizes.filter((x: string) => x !== sz) : [...chosenSizes, sz]).join(','))}
+                  className={`min-w-[48px] rounded-lg border-[1.5px] px-3 py-1.5 text-sm font-bold ${on ? 'border-cherry bg-cherry text-cotton' : 'border-line bg-card hover:border-noir'}`}>{sz}</button>;
+              })}
+            </div>
+          </div>
+        )}
         <label className="flex flex-col gap-1.5"><span className="label">Description</span>
           <textarea className="input min-h-20 resize-y" maxLength={1000} value={v.description} onChange={(e) => form.set('description', e.target.value)} />
           <span className="text-xs text-ink-3">{v.description.length}/1000</span></label>

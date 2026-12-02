@@ -70,6 +70,7 @@ export class ProductsService {
       name: dto.name.trim(), sku: dto.sku, brand: dto.brand.trim(), unit: dto.unit.trim(), price: dto.price,
       costPrice: dto.costPrice ?? null, leadTimeDays: dto.leadTimeDays, description: dto.description?.trim() || '',
       imageUrl: dto.imageUrl || null, ...(dto.isActive !== undefined && { isActive: dto.isActive }),
+      sizes: [...new Set((dto.sizes ?? []).map((x) => x.trim()).filter(Boolean))],
     };
   }
 

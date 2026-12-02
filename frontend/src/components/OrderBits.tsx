@@ -12,7 +12,7 @@ const PILL: Record<OrderStatus, string> = {
 
 export const StatusPill = ({ status, label }: { status: OrderStatus; label: string }) => <span className={`pill ${PILL[status]}`}>{label}</span>;
 
-export const PAYMENT_LABEL = { cod: 'Cash on delivery', card_test: 'Card (test payment)' } as const;
+export const PAYMENT_LABEL = { cod: 'Cash on delivery', card_test: 'Card (test payment)', exchange: 'Exchange (no charge)' } as const;
 
 /** five bars, filled up to the current step; the current one blinks */
 export function OrderProgress({ status }: { status: OrderStatus }) {

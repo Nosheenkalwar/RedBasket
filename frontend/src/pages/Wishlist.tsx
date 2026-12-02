@@ -15,7 +15,8 @@ export default function Wishlist() {
     </div>
   );
 
-  const movable = wishlist.filter((p) => p.stock > 0 && qtyOf(p.id) === 0);
+  // clothes need a size, so they are added from the product page instead
+  const movable = wishlist.filter((p) => p.stock > 0 && !p.sizes.length && qtyOf(p.id) === 0);
   const moveAll = () => movable.forEach((p) => setQty(p, 1));
 
   return (

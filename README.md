@@ -14,18 +14,24 @@ Online supermarket with a customer store and a staff admin panel.
 - Sign up and log in with phone number + OTP, with reCAPTCHA
 - View and update profile, add / edit / delete delivery addresses, pick a default
 - Browse by category and sub-category, live search box, filters (sub-category, price, brand, in stock) and sorting
-- Product details page
+- Product details page with brand, rating, deal price, sizes and a size chart for clothes
 - Cart: add, change quantity, remove (a guest cart is kept in the browser and merged after login)
 - Wishlist: add and remove
 - Checkout: saved or new address, delivery slot, cash on delivery or test card, order confirmation, My orders with tracking and cancel
 - Shipping rules (Karachi only): area zone fee, free over Rs. 3,000, heavy order surcharge, courier by weight (`backend/src/shipping/shipping.rules.ts`)
 - Terms of Use, Privacy Policy and Shipping pages
+- Return or exchange items within 7 days of delivery (items, reason, optional photo) and follow the request under My account → Returns
+- Rate and review products that were delivered to you; reviews show on the product page
+- Promotions: sale prices on products or categories, promo codes at checkout, and a pop-up shown once per visit
 
 **Staff (email + password, account locks for 15 min after 5 wrong tries)**
 - Super Admin: create, edit, block / unblock staff, give roles, reset passwords, activity log. Can also open every other page.
 - Sub Admin: add, edit, hide, delete categories, sub-categories and products (with photo upload)
 - Inventory Staff: stock-in and update stock levels, stock history
 - Sales Staff (and Sub Admin): see and handle orders, Placed → Confirmed → Packed → Out for delivery → Delivered, or cancel before packing
+- Returns: Sales Staff approve or reject, Inventory Staff mark items received (good items go back to stock, damaged ones are recorded), Sales Staff complete with a refund or a free replacement order
+- Sub Admin: promotions (with the pop-up) and hiding rude or spam reviews
+- Dashboard charts for every role, and Sales and Inventory reports with date ranges (Chart.js)
 
 New staff get a temporary password and must change it on their first login.
 
@@ -114,7 +120,8 @@ Open **http://localhost:5173** in the browser.
 
 - **reCAPTCHA and SMS:** see the two setup sections below. Both are real services, so the customer sign up / sign in needs internet. Staff log in with email and password only.
 - **Tables:** with `DB_SYNC=true` TypeORM creates and updates tables from the entity files in `backend/src/entities`. Turn it off and switch to migrations before deployment.
-- **Product photos** are saved in `backend/uploads` (JPG, PNG or WebP, max 2 MB). Products without a photo show an icon for their sub-category.
+- **Product photos:** the 49 sample products have their photos in `backend/seed-images`. `npm run seed` copies them into `backend/uploads/products` and links each product to its photo, on a fresh database and on an old one where a photo is missing, so you never have to upload them again. Photos you upload yourself from the admin panel are saved in `backend/uploads` (JPG, PNG or WebP, max 2 MB).
+- **Footer payment logos** (Cash on delivery, Visa, Mastercard, HBL) are in `frontend/public/payments`.
 - `npm run seed` can be run again safely; it skips anything that already exists.
 
 ## Setting up Google reCAPTCHA

@@ -1,5 +1,6 @@
 import { stockStatus } from '../entities/inventory.entity';
 import { Product } from '../entities/product.entity';
+import { priceAfterPromo, promoFor } from './pricing';
 
 /** the shape the shop pages use for a product card. Needs category.parent and inventory loaded. */
 export const productCard = (p: Product) => ({
@@ -7,7 +8,12 @@ export const productCard = (p: Product) => ({
   name: p.name,
   brand: p.brand,
   unit: p.unit,
-  price: p.price,
+  // price is what the customer pays now; oldPrice is only set while a promotion runs
+  price: priceAfterPromo(p),
+  oldPrice: promoFor(p) ? p.price : null,
+  discountPercent: promoFor(p)?.discountPercent ?? 0,
+  sizes: p.sizes ?? [],
+  rating: { average: p.ratingAvg ?? 0, count: p.ratingCount ?? 0 },
   imageUrl: p.imageUrl,
   stock: p.inventory?.quantityOnHand ?? 0,
   stockStatus: stockStatus(p.inventory?.quantityOnHand ?? 0, p.inventory?.reorderPoint ?? 10),

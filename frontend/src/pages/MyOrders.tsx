@@ -8,12 +8,14 @@ import { useToast } from '../context/Toast';
 import { OrderProgress, PAYMENT_LABEL, StatusPill } from '../components/OrderBits';
 import { useConfirm } from '../context/Confirm';
 import { Empty, Spinner } from '../components/ui';
+import ReturnForm from '../components/ReturnForm';
 
 export default function MyOrders() {
   const toast = useToast();
   const ask = useConfirm();
   const [list, setList] = useState<Order[] | null>(null);
   const [open, setOpen] = useState<Order | null>(null);
+  const [returning, setReturning] = useState<Order | null>(null);
 
   const load = () => api<Order[]>('/orders').then(setList).catch((e) => toast(e.message, true));
   useEffect(() => {
@@ -36,7 +38,7 @@ export default function MyOrders() {
   return (
     <>
       <h1 className="display text-[clamp(28px,3.6vw,38px)]">My orders</h1>
-      <p className="mb-4 mt-1 text-ink-2">Follow each order from the store to your door. You can cancel until it is packed.</p>
+      <p className="mb-4 mt-1 text-ink-2">Follow each order from the store to your door. You can cancel until it is packed, and return or exchange items within 7 days of delivery.</p>
       {list.length === 0 && <Empty icon={<Package size={30} />} title="No orders yet" text="When you place an order it shows up here." action={<Link to="/" className="btn">Start shopping</Link>} />}
       <div className="flex flex-col gap-3">
         {list.map((o) => (
@@ -51,6 +53,7 @@ export default function MyOrders() {
             <div className="mt-3 flex flex-wrap gap-2">
               <button className="btn-ghost btn-sm" onClick={() => view(o)}>{open?.id === o.id ? 'Hide details' : 'View details'}</button>
               {o.next.includes('cancelled') && <button className="btn-sm font-semibold text-cherry underline" onClick={() => cancel(o)}>Cancel order</button>}
+              {o.canReturn && <button className="btn-ghost btn-sm" onClick={async () => setReturning(await api<Order>(`/orders/${o.orderNumber}`))}>Return / Exchange</button>}
             </div>
             {open?.id === o.id && (
               <div className="mt-4 grid gap-4 border-t border-dashed border-line pt-4 md:grid-cols-2">
@@ -74,6 +77,7 @@ export default function MyOrders() {
           </div>
         ))}
       </div>
+      {returning && <ReturnForm order={returning} onClose={() => setReturning(null)} onDone={() => setReturning(null)} />}
     </>
   );
 }

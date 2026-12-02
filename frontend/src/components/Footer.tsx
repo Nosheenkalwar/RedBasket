@@ -2,7 +2,6 @@ import { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Clock, Mail, MapPin, Phone } from 'lucide-react';
 import { FaFacebookF, FaInstagram, FaWhatsapp } from 'react-icons/fa6';
-import { FaCcMastercard, FaCcVisa, FaCreditCard, FaMoneyBillWave } from 'react-icons/fa';
 import { IconType } from 'react-icons';
 import { useCategories } from '../lib/useCategories';
 import { useAuth } from '../context/Auth';
@@ -18,11 +17,12 @@ const SOCIAL: { Icon: IconType; label: string; href: string }[] = [
   { Icon: FaFacebookF, label: 'Facebook', href: 'https://facebook.com/redbasket.pk' },
   { Icon: FaWhatsapp, label: 'WhatsApp', href: 'https://wa.me/923007332275' },
 ];
-const PAYMENTS: { Icon: IconType; label: string; color: string }[] = [
-  { Icon: FaMoneyBillWave, label: 'Cash on delivery', color: '#2E6B45' },
-  { Icon: FaCcVisa, label: 'Visa', color: '#1A1F71' },
-  { Icon: FaCcMastercard, label: 'Mastercard', color: '#EB001B' },
-  { Icon: FaCreditCard, label: 'Debit card', color: '#1B1716' },
+// payment logos in public/payments
+const PAYMENTS = [
+  { src: '/payments/cod.png', label: 'Cash on delivery' },
+  { src: '/payments/visa.png', label: 'Visa' },
+  { src: '/payments/mastercard.png', label: 'Mastercard' },
+  { src: '/payments/hbl.png', label: 'HBL' },
 ];
 
 export default function Footer() {
@@ -86,8 +86,10 @@ export default function Footer() {
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-5 text-[12.5px]">
           <div className="flex flex-wrap items-center gap-2">
             <span className="mr-1 text-cotton/60">We accept</span>
-            {PAYMENTS.map(({ Icon, label, color }) => (
-              <span key={label} title={label} aria-label={label} className="grid h-8 w-12 place-items-center rounded-md bg-white shadow-sm"><Icon size={label === 'Cash on delivery' || label === 'Debit card' ? 19 : 28} color={color} /></span>
+            {PAYMENTS.map(({ src, label }) => (
+              <span key={label} title={label} className="grid h-9 w-14 place-items-center overflow-hidden rounded-md bg-white px-1.5 py-1 shadow-sm">
+                <img src={src} alt={label} className="max-h-full max-w-full object-contain" />
+              </span>
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-cotton/60">

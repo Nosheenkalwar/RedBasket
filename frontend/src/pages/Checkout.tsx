@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { Banknote, CreditCard, Lock, MapPin, Plus } from 'lucide-react';
+import { Banknote, Lock, MapPin, Plus, Tag } from 'lucide-react';
 import { api } from '../lib/api';
 import { rs } from '../lib/format';
 import { useForm } from '../lib/useForm';
@@ -14,7 +14,7 @@ import { ProductImage } from '../components/ProductBits';
 import { Field } from '../components/fields';
 import { Spinner } from '../components/ui';
 
-type Quote = { subtotal: number; deliverable: boolean; reason?: string; fee: number; weightKg: number; courier: string; applied: string[]; total: number; slots: string[] };
+type Quote = { subtotal: number; discount: number; promo: { code: string; percent: number; name: string } | null; deliverable: boolean; reason?: string; fee: number; weightKg: number; courier: string; applied: string[]; total: number; slots: string[] };
 type Pay = 'cod' | 'card_test';
 
 // card details are only checked in the browser for the test checkout; they are never sent or stored (REQ-DB-7)
@@ -40,6 +40,9 @@ export default function Checkout() {
   const [notes, setNotes] = useState('');
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState('');
+  const [codeInput, setCodeInput] = useState('');
+  const [appliedCode, setAppliedCode] = useState('');
+  const [codeError, setCodeError] = useState('');
 
   const card = useForm({ number: '', name: '', expiry: '', cvv: '' }, {
     number: (v) => (v.length < 16 ? 'Enter the 16-digit card number.' : luhn(v) ? '' : 'This card number is not valid. Try 4242 4242 4242 4242.'),
@@ -56,14 +59,27 @@ export default function Checkout() {
     }).catch((e) => toast(e.message, true));
   }, [customer, toast]);
 
-  // the shipping rules run on the server every time the address or cart changes
+  // the shipping rules (and the promo code, if any) run on the server every time the address, code or cart changes
+  const getQuote = (code: string) => api<Quote>('/checkout/quote', { method: 'POST', body: { addressId, promoCode: code || undefined } });
   useEffect(() => {
     if (!addressId || !cart.count) return setQuote(null);
-    api<Quote>('/checkout/quote', { method: 'POST', body: { addressId } }).then((q) => {
+    getQuote(appliedCode).then((q) => {
       setQuote(q);
       setSlot((s) => (q.slots.includes(s) ? s : q.slots[0] || ''));
-    }).catch((e) => setError(e.message));
-  }, [addressId, cart.subtotal, cart.count]);
+    }).catch((e) => { setAppliedCode(''); setCodeError(e.message); });
+  }, [addressId, cart.subtotal, cart.count, appliedCode]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const applyCode = async () => {
+    const code = codeInput.trim().toUpperCase();
+    if (!code) return setCodeError('Enter a promo code.');
+    try {
+      await getQuote(code);
+      setCodeError('');
+      setAppliedCode(code);
+    } catch (e) {
+      setCodeError((e as Error).message);
+    }
+  };
 
   if (!ready) return <Spinner />;
   if (!customer) return <Navigate to="/" replace />;
@@ -95,7 +111,7 @@ export default function Checkout() {
     if (pay === 'card_test' && !card.validate()) return setError('Check the card details.');
     setPlacing(true);
     try {
-      const order = await api<Order>('/orders', { method: 'POST', body: { addressId, deliverySlot: slot, paymentMethod: pay, notes: notes || undefined } });
+      const order = await api<Order>('/orders', { method: 'POST', body: { addressId, deliverySlot: slot, paymentMethod: pay, notes: notes || undefined, promoCode: appliedCode || undefined } });
       await reloadCart();
       nav(`/order-placed/${order.orderNumber}`, { replace: true });
     } catch (e) {
@@ -172,16 +188,17 @@ export default function Checkout() {
         <aside className="panel lg:sticky lg:top-44">
           <h3 className="display mb-3 text-2xl">Order summary</h3>
           <div className="max-h-72 overflow-auto">
-            {cart.items.map(({ product: p, quantity, note }) => (
-              <div key={p.id} className="grid grid-cols-[44px_1fr_auto] items-center gap-3 border-b border-line py-2.5 text-sm">
+            {cart.items.map(({ product: p, size, quantity, note }) => (
+              <div key={`${p.id}-${size}`} className="grid grid-cols-[44px_1fr_auto] items-center gap-3 border-b border-line py-2.5 text-sm">
                 <span className="h-11 w-11 rounded-lg border border-line bg-white p-1 text-2xl"><ProductImage p={p} /></span>
-                <span className="min-w-0"><b className="block truncate">{p.name}</b><small className="text-ink-2">{quantity} × {rs(p.price)}</small>{note && <small className="block font-semibold text-warn">{note}</small>}</span>
+                <span className="min-w-0"><b className="block truncate">{p.name}</b><small className="text-ink-2">{size && `Size ${size}, `}{quantity} × {rs(p.price)}</small>{note && <small className="block font-semibold text-warn">{note}</small>}</span>
                 <b className="tabular-nums">{rs(p.price * quantity)}</b>
               </div>
             ))}
           </div>
           <div className="mt-3 space-y-1.5 text-[14.5px]">
             <Line label="Subtotal" value={rs(cart.subtotal)} />
+            {quote?.promo && <div className="flex justify-between text-ok"><span>Promo {quote.promo.code} ({quote.promo.percent}% off)</span><span className="tabular-nums">−{rs(quote.discount)}</span></div>}
             <Line label="Delivery" value={!quote ? '…' : !quote.deliverable ? 'Not available' : quote.fee ? rs(quote.fee) : 'Free'} />
           </div>
           {quote?.deliverable && (
@@ -189,7 +206,22 @@ export default function Checkout() {
               {quote.applied.map((r) => <li key={r}>{r}</li>)}
             </ul>
           )}
-          <div className="mt-3 flex justify-between border-t border-line pt-3 text-lg font-bold"><span>Total</span><span className="tabular-nums">{quote?.deliverable ? rs(quote.total) : rs(cart.subtotal)}</span></div>
+          <div className="mt-3.5">
+            {appliedCode ? (
+              <div className="flex items-center justify-between gap-2 rounded-lg border-[1.5px] border-dashed border-ok bg-ok-soft px-3 py-2 text-sm">
+                <span className="flex items-center gap-2 font-semibold text-ok"><Tag size={15} /> {appliedCode} applied</span>
+                <button className="text-xs font-bold underline" onClick={() => { setAppliedCode(''); setCodeInput(''); }}>Remove</button>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <input className="input flex-1 uppercase" placeholder="Promo code" value={codeInput} maxLength={15}
+                  onChange={(e) => { setCodeInput(e.target.value.replace(/[^a-zA-Z0-9]/g, '')); setCodeError(''); }} onKeyDown={(e) => e.key === 'Enter' && applyCode()} aria-label="Promo code" />
+                <button className="btn-ghost" onClick={applyCode}>Apply</button>
+              </div>
+            )}
+            {codeError && <p className="mt-1 text-[13px] font-semibold text-cherry">{codeError}</p>}
+          </div>
+          <div className="mt-3 flex justify-between border-t border-line pt-3 text-lg font-bold"><span>Total</span><span className="tabular-nums">{quote?.deliverable ? rs(quote.total) : rs(cart.subtotal - (quote?.discount ?? 0))}</span></div>
           {error && <p className="mt-2 text-sm font-semibold text-cherry">{error}</p>}
           <button className="btn mt-3.5 w-full py-3.5 text-[15px]" onClick={place} disabled={placing || !quote?.deliverable || !slot}>
             {placing ? 'Placing your order…' : `Place order${quote?.deliverable ? `, ${rs(quote.total)}` : ''}`}

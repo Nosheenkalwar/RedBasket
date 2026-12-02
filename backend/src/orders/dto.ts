@@ -3,6 +3,7 @@ import { ORDER_STATUSES, OrderStatus } from '../entities/order.entity';
 
 export class QuoteDto {
   @IsInt({ message: 'Choose a delivery address.' }) addressId: number;
+  @IsOptional() @IsString() @MaxLength(20) promoCode?: string;
 }
 
 export class PlaceOrderDto extends QuoteDto {

@@ -11,10 +11,11 @@ export class Cart {
 }
 
 @Entity('cart_items')
-@Unique(['cart', 'product'])
+@Unique(['cart', 'product', 'size'])
 export class CartItem {
   @PrimaryGeneratedColumn() id: number;
   @ManyToOne(() => Cart, (c) => c.items, { onDelete: 'CASCADE' }) cart: Cart;
   @ManyToOne(() => Product, { onDelete: 'CASCADE' }) product: Product;
+  @Column({ default: '' }) size: string;
   @Column() quantity: number;
 }

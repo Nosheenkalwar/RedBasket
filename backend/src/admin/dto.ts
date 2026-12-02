@@ -1,4 +1,5 @@
 import { IsBoolean, IsEmail, IsIn, IsInt, IsNumber, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, IsArray } from 'class-validator';
 import { NAME } from '../auth/dto';
 
 export class StaffDto {
@@ -30,6 +31,8 @@ export class ProductDto {
   @IsOptional() @IsString() @MaxLength(1000) description?: string;
   @IsOptional() @IsString() imageUrl?: string | null;
   @IsOptional() @IsBoolean() isActive?: boolean;
+  // clothing sizes, e.g. ["S", "M", "L"]
+  @IsOptional() @IsArray() @ArrayMaxSize(10) @IsString({ each: true }) @MaxLength(12, { each: true }) sizes?: string[];
 }
 
 export class StockInDto {

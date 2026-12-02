@@ -46,3 +46,10 @@ export const query = (params: Record<string, string | number | boolean | undefin
   const s = q.toString();
   return s ? '?' + s : '';
 };
+
+/** sends one file as multipart form data, e.g. a photo for a return request */
+export const uploadFile = <T = unknown>(path: string, file: File, who: Who = 'customer') => {
+  const form = new FormData();
+  form.append('file', file);
+  return api<T>(path, { method: 'POST', body: form, who });
+};

@@ -27,6 +27,8 @@ export class Order {
   @Column({ default: '' }) notes: string;
 
   @Column(money) subtotal: number;
+  @Column({ ...money, default: 0 }) discount: number;
+  @Column({ type: 'varchar', nullable: true }) promoCode: string | null;
   @Column(money) deliveryFee: number;
   @Column(money) total: number;
 
@@ -44,6 +46,7 @@ export class OrderItem {
   @ManyToOne(() => Product, { onDelete: 'RESTRICT' }) product: Product;
   @Column() productName: string; // price and name at the time of the order (BR-11)
   @Column() unit: string;
+  @Column({ default: '' }) size: string;
   @Column(money) unitPrice: number;
   @Column() quantity: number;
   @Column(money) lineTotal: number;
@@ -64,7 +67,7 @@ export class OrderStatusHistory {
 export class Payment {
   @PrimaryGeneratedColumn() id: number;
   @OneToOne(() => Order, (o) => o.payment, { onDelete: 'CASCADE' }) @JoinColumn() order: Relation<Order>;
-  @Column() method: 'cod' | 'card_test';
+  @Column() method: 'cod' | 'card_test' | 'exchange';
   @Column(money) amount: number;
   @Column({ default: 'pending' }) status: 'pending' | 'paid' | 'refunded';
   @Column({ type: 'varchar', nullable: true }) transactionRef: string | null;

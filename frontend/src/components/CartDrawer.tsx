@@ -30,15 +30,15 @@ export default function CartDrawer() {
               <h3 className="display mb-1 mt-3 text-2xl">Your basket is empty</h3>
               <p className="text-ink-2">Start with today’s essentials: milk, bread, fruit.</p>
             </div>
-          ) : cart.items.map(({ product: p, quantity, note }) => (
-            <div key={p.id} className="grid grid-cols-[62px_1fr_auto] items-center gap-3 border-b border-line py-3">
+          ) : cart.items.map(({ product: p, size, quantity, note }) => (
+            <div key={`${p.id}-${size}`} className="grid grid-cols-[62px_1fr_auto] items-center gap-3 border-b border-line py-3">
               <Link to={`/p/${p.id}`} onClick={close} className="h-[62px] w-[62px] rounded-lg border border-line bg-white p-1 text-3xl"><ProductImage p={p} /></Link>
               <div className="min-w-0">
                 <b className="block leading-tight">{p.name}</b>
-                <small className="text-ink-2">{p.unit}, {rs(p.price)}</small>
+                <small className="text-ink-2">{size ? `Size ${size}, ` : ''}{p.unit}, {rs(p.price)}{p.oldPrice && <s className="ml-1 text-ink-3">{rs(p.oldPrice)}</s>}</small>
                 {note && <small className="block font-semibold text-warn">{note}</small>}
-                <div className="mt-1.5 flex items-center gap-2"><QtyStepper product={p} size={15} light />
-                  <button className="p-1 text-ink-3 hover:text-cherry" onClick={() => setQty(p, 0)} aria-label={`Remove ${p.name}`}><Trash2 size={16} /></button></div>
+                <div className="mt-1.5 flex items-center gap-2"><QtyStepper product={p} size={15} light itemSize={size} />
+                  <button className="p-1 text-ink-3 hover:text-cherry" onClick={() => setQty(p, 0, size)} aria-label={`Remove ${p.name}`}><Trash2 size={16} /></button></div>
               </div>
               <b className="tabular-nums">{rs(p.price * quantity)}</b>
             </div>
