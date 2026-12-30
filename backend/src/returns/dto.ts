@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, MaxLength, Min, ValidateNested } from 'class-validator';
+import { ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, Matches, IsOptional, IsString, MaxLength, Min, ValidateNested } from 'class-validator';
 import { RETURN_REASONS } from '../entities/return.entity';
 
 class ReturnLineDto {
@@ -10,8 +10,8 @@ class ReturnLineDto {
 export class CreateReturnDto {
   @IsIn(['return', 'exchange'], { message: 'Choose Return or Exchange.' }) type: 'return' | 'exchange';
   @IsIn(RETURN_REASONS, { message: 'Please select at least one item and a reason.' }) reason: string;
-  @IsOptional() @IsString() @MaxLength(300, { message: 'Comment can be up to 300 characters.' }) comment?: string;
-  @IsOptional() @IsString() photoUrl?: string;
+  @IsString() @MaxLength(300, { message: 'Comment can be up to 300 characters.' }) comment?: string;
+  @Matches(/^\/uploads\/returns\/[\w-]+\.(jpg|jpeg|png|webp)$/, { message: 'Please add a photo of the item.' }) photoUrl: string;
   @IsArray() @ArrayMinSize(1, { message: 'Please select at least one item and a reason.' }) @ValidateNested({ each: true }) @Type(() => ReturnLineDto) items: ReturnLineDto[];
 }
 

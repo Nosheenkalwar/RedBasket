@@ -30,6 +30,8 @@ export default function ReturnForm({ order, onClose, onDone }: { order: Order; o
   const submit = async () => {
     const items = Object.entries(picked).map(([id, quantity]) => ({ orderItemId: Number(id), quantity }));
     if (!items.length || !reason) return setError('Please select at least one item and a reason.');
+    if (!photo) return setError('Please add a photo of the item.');
+    if (!comment) return setError('Please add a comment as further information is required.');
     setBusy(true);
     try {
       await api(`/orders/${order.orderNumber}/returns`, { method: 'POST', body: { type, reason, comment: comment || undefined, photoUrl: photo || undefined, items } });
@@ -73,10 +75,10 @@ export default function ReturnForm({ order, onClose, onDone }: { order: Order; o
       <div className="flex flex-wrap gap-2">
         {REASONS.map((r) => <button key={r} onClick={() => setReason(r)} className={`rounded-full border-[1.5px] px-3.5 py-1.5 text-sm font-semibold ${reason === r ? 'border-cherry bg-cherry text-cotton' : 'border-line bg-card hover:border-noir'}`}>{r}</button>)}
       </div>
-      <label className="mt-4 flex flex-col gap-1.5"><span className="label">Comment (optional)</span>
+      <label className="mt-4 flex flex-col gap-1.5"><span className="label">Comment (Required)</span>
         <textarea className="input min-h-[80px]" maxLength={300} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Tell us what went wrong" /></label>
       <div className="mt-3 flex items-center gap-3">
-        <label className="btn-ghost btn-sm cursor-pointer"><ImagePlus size={15} /> {photo ? 'Change photo' : 'Add a photo (optional)'}
+        <label className="btn-ghost btn-sm cursor-pointer"><ImagePlus size={15} /> {photo ? 'Change photo' : 'Add a photo (required)'}
           <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => upload(e.target.files?.[0])} /></label>
         {photo && <img src={photo} alt="Your photo" className="h-12 w-12 rounded-lg border border-line object-cover" />}
       </div>

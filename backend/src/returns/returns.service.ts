@@ -123,7 +123,7 @@ export class ReturnsService {
         note = `Replacement order ${replacement.orderNumber} created`;
       } else {
         await tx.update(ReturnRequest, r.id, { refundStatus: 'refunded', type: 'return' });
-        note = `Refund of Rs. ${r.refundAmount.toLocaleString('en-US')} marked (test payment)`;
+        note = `Refund of Rs. ${r.refundAmount.toLocaleString('en-US')} marked `;
       }
       r.history.push({ status: 'completed', note, at: new Date().toISOString(), by: me.name ?? 'Staff' });
       await tx.update(ReturnRequest, r.id, { status: 'completed', history: r.history });
